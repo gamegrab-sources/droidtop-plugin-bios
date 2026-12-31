@@ -1,0 +1,30 @@
+# Dispatch-only: re-signs this repository's published plugin bundle releases in place under the new
+# signing key (rotation 2026-11-04, Droidtop/tracker#876). The logic lives in one reusable workflow.
+name: Re-sign releases (key rotation)
+
+on:
+  # Only so GitHub registers this dispatch-only workflow, which it does on a workflow's first
+  # event; a push run does nothing (the job is skipped).
+  push:
+    branches: [ci/resign-rekey]
+    paths: [.github/workflows/resign-rekey.yml]
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: 'Release tags separated by commas, or all'
+        default: all
+
+permissions:
+  contents: write
+
+jobs:
+  resign:
+    if: github.event_name == 'workflow_dispatch'
+    uses: Droidtop/droidtop-components/.github/workflows/resign-bundles.yml@ci/resign-rekey
+    with:
+      tags: ${{ inputs.tags }}
+      root: gamegrab
+      key_json: 'droidtop-plugin-key.json'
+    secrets:
+      PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
+      PLUGIN_SIGNING_CERT: ${{ secrets.PLUGIN_SIGNING_CERT }}
