@@ -1,6 +1,6 @@
 name: Build
 
-# Every push and pull request: the unit tests, then the plugin bundle (built and smoke-tested). A push to main also
+# Every push and pull request: the unit tests, then the plugin bundle (built and smoke-tested). A push to stable also
 # signs the bundle with this repository's own key and publishes it as a permanent release (one per working build),
 # when the key is set. The key comes from the gamegrab-sources master, never droidtop's: PLUGIN_SIGNING_KEY and its
 # certificate PLUGIN_SIGNING_CERT, both set by plugin-key-provision.
@@ -61,7 +61,7 @@ jobs:
 
       - name: Sign
         id: sign
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.event.created != true && github.ref == 'refs/heads/stable'
         env:
           KEY_PEM: ${{ secrets.PLUGIN_SIGNING_KEY }}
           CERT_JSON: ${{ secrets.PLUGIN_SIGNING_CERT }}
@@ -82,7 +82,7 @@ jobs:
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Publish the release
-        # One permanent release per working build of main: tag v<declared>-<run>, carrying the signed bundle and its
+        # One permanent release per working build of stable: tag v<declared>-<run>, carrying the signed bundle and its
         # manifest (the gamegrab-sources catalog lists plugins from these).
         if: steps.sign.outputs.signed == 'true'
         env:
