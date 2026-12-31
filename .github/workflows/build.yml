@@ -9,6 +9,15 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the exact selected release branch after tests
+        type: boolean
+        default: false
+      source_sha:
+        description: Exact full release branch SHA (required for manual publication)
+        type: string
+        default: ""
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -61,7 +70,7 @@ jobs:
 
       - name: Sign
         id: sign
-        if: github.event_name == 'push' && github.event.created != true && github.ref == 'refs/heads/stable'
+        if: contains(fromJSON('["refs/heads/unstable","refs/heads/testing","refs/heads/stable"]'), github.ref) && (github.event_name == 'push' || (inputs.publish && inputs.source_sha == github.sha))
         env:
           KEY_PEM: ${{ secrets.PLUGIN_SIGNING_KEY }}
           CERT_JSON: ${{ secrets.PLUGIN_SIGNING_CERT }}
@@ -88,10 +97,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = "refs/heads/$GITHUB_REF_NAME"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" = "$GITHUB_SHA"
           id="$(python3 -c "import json; print(json.load(open('build/manifest.json'))['id'])")"
           version="$(python3 -c "import json; print(json.load(open('build/manifest.json'))['version'])")"
           cp build/manifest.json "$id.manifest.json"
-          gh release create "v$version" "$id.droidplugin.tar.xz" "$id.manifest.json" droidtop-plugin-key.json \
+          case "$GITHUB_REF_NAME" in
+            unstable) tag="plugin-unstable-$version"; extra=(--prerelease --latest=false) ;;
+            testing) tag="plugin-testing-$version"; extra=(--prerelease --latest=false) ;;
+            stable) tag="v$version"; extra=(--latest) ;;
+            *) exit 1 ;;
+          esac
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Refusing to overwrite existing tag: $tag" >&2
+            exit 1
+          fi
+          gh release create "$tag" "${extra[@]}" "$id.droidplugin.tar.xz" "$id.manifest.json" droidtop-plugin-key.json \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "BIOS and firmware $version" \
