@@ -20,7 +20,7 @@ permissions:
 jobs:
   resign:
     if: github.event_name == 'workflow_dispatch'
-    uses: Droidtop/droidtop-components/.github/workflows/resign-bundles.yml@f82f4eddc94e998ae535e81d360c4a402909db07
+    uses: mytop-project/droidtop-components/.github/workflows/resign-bundles.yml@f82f4eddc94e998ae535e81d360c4a402909db07
     with:
       tags: ${{ inputs.tags }}
       root: gamegrab
